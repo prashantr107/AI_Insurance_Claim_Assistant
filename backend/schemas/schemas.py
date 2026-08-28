@@ -10,6 +10,20 @@ class UserCreate(UserBase):
     password: str
     role: Optional[str] = "customer"
 
+class SendOTPRequest(BaseModel):
+    name: str
+    email: EmailStr
+    password: str
+
+class VerifyOTPRequest(BaseModel):
+    name: str
+    email: EmailStr
+    password: str
+    otp_code: str
+
+class OTPResponse(BaseModel):
+    message: str
+
 class UserResponse(UserBase):
     id: int
     role: str
@@ -37,7 +51,7 @@ class DocumentResponse(BaseModel):
 
 class ClaimBase(BaseModel):
     claim_type: str
-    incident_date: date
+    incident_date: datetime
     description: str
     location: str
     estimated_amount: float

@@ -1,15 +1,12 @@
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.ext.declarative import declarative_base
-from backend.config import settings
+from config import settings
 
-engine = create_engine(
-    settings.DATABASE_URL, 
-    # connect_args={"check_same_thread": False} if "sqlite" in settings.DATABASE_URL else {}
-)
+# Build engine with appropriate args for SQLite vs other DBs
+connect_args = {"check_same_thread": False} if "sqlite" in settings.DATABASE_URL else {}
 
-if "sqlite" in settings.DATABASE_URL:
-    engine = create_engine(settings.DATABASE_URL, connect_args={"check_same_thread": False})
+engine = create_engine(settings.DATABASE_URL, connect_args=connect_args)
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 

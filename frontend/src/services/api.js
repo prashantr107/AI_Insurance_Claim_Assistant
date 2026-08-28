@@ -1,9 +1,6 @@
-import axios from 'react'; // React is imported just in case, but axios is default
+import axios from 'axios';
 
-// The problem above is wrong import, I'll fix it in the code
-import _axios from 'axios';
-
-const api = _axios.create({
+const api = axios.create({
   baseURL: 'http://localhost:8000/api',
 });
 
@@ -16,6 +13,18 @@ api.interceptors.request.use(
     return config;
   },
   (error) => Promise.reject(error)
+);
+
+// Response interceptor: on 401 clear token and redirect to login
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response?.status === 401) {
+      localStorage.removeItem('token');
+      window.location.href = '/login';
+    }
+    return Promise.reject(error);
+  }
 );
 
 export default api;

@@ -40,7 +40,7 @@ def generate_claim_pdf(claim, customer, out_path):
     story.append(Paragraph("<b>Claim Information</b>", styles['Heading2']))
     claim_data = [
         ["Type:", claim.claim_type],
-        ["Date of Incident:", claim.incident_date.strftime('%Y-%m-%d')],
+        ["Date of Incident:", claim.incident_date.strftime('%Y-%m-%d') if claim.incident_date else "N/A"],
         ["Location:", claim.location],
         ["Estimated Amount:", f"${claim.estimated_amount:.2f}"],
         ["Status:", claim.status.upper()]

@@ -39,8 +39,18 @@ export const useAuth = () => {
     return userRes.data;
   };
 
-  const register = async (name, email, password, role) => {
-    const response = await api.post('/auth/register', { name, email, password, role });
+  const sendOTP = async (name, email, password) => {
+    const response = await api.post('/auth/send-otp', { name, email, password });
+    return response.data;
+  };
+
+  const register = async (name, email, password, otpCode) => {
+    const response = await api.post('/auth/register', {
+      name,
+      email,
+      password,
+      otp_code: otpCode,
+    });
     return response.data;
   };
 
@@ -50,5 +60,5 @@ export const useAuth = () => {
     navigate('/login');
   };
 
-  return { user, loading, login, register, logout };
+  return { user, loading, login, register, sendOTP, logout };
 };

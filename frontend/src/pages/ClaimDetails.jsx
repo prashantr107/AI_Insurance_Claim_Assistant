@@ -1,8 +1,38 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../hooks/useAuth';
-import { Download, CheckCircle, XCircle, AlertTriangle, FileText, Brain } from 'lucide-react';
+import { Download, CheckCircle, XCircle, AlertTriangle, FileText, Brain, Image as ImageIcon } from 'lucide-react';
+
+/**
+ * Renders an image that requires a Bearer token to load.
+ * Fetches the image via axios (which injects the token), then creates a blob URL.
+ */
+function ImageWithAuth({ src, alt }) {
+  const [blobUrl, setBlobUrl] = useState(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    let objectUrl = null;
+    api.get(src.replace('http://localhost:8000/api', '').replace('http://localhost:8000', ''), { responseType: 'blob' })
+      .then(res => {
+        objectUrl = URL.createObjectURL(res.data);
+        setBlobUrl(objectUrl);
+      })
+      .catch(() => setError(true));
+    return () => { if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [src]);
+
+  if (error) return (
+    <div className="flex items-center justify-center h-24 bg-gray-100 text-gray-400">
+      <ImageIcon size={24} />
+    </div>
+  );
+  if (!blobUrl) return (
+    <div className="flex items-center justify-center h-24 bg-gray-100 animate-pulse" />
+  );
+  return <img src={blobUrl} alt={alt} className="w-full h-24 object-cover" />;
+}
 
 export default function ClaimDetails() {
   const { id } = useParams();
@@ -115,7 +145,7 @@ export default function ClaimDetails() {
             </div>
           </div>
 
-          {/* Attached Documents */}
+          {/* Attached Documents / Proof Images */}
           <div className="bg-white shadow overflow-hidden sm:rounded-lg border border-gray-200">
             <div className="px-4 py-5 sm:px-6 flex items-center gap-2">
               <FileText className="text-gray-400" size={20}/>
@@ -123,15 +153,57 @@ export default function ClaimDetails() {
             </div>
             <div className="border-t border-gray-200 px-4 py-5">
               {claim.documents && claim.documents.length > 0 ? (
-                <ul className="border border-gray-200 rounded-md divide-y divide-gray-200">
-                  {claim.documents.map(doc => (
-                    <li key={doc.id} className="pl-3 pr-4 py-3 flex items-center justify-between text-sm">
-                      <div className="w-0 flex-1 flex items-center">
-                        <span className="ml-2 flex-1 w-0 truncate">{doc.file_name}</span>
+                <div className="space-y-4">
+                  {/* Image thumbnails grid */}
+                  {claim.documents.some(doc => /\.(jpg|jpeg|png|webp|gif)$/i.test(doc.file_name)) && (
+                    <div>
+                      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Proof Images</p>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                        {claim.documents
+                          .filter(doc => /\.(jpg|jpeg|png|webp|gif)$/i.test(doc.file_name))
+                          .map(doc => (
+                            <button
+                              key={doc.id}
+                              type="button"
+                              title={`View ${doc.file_name}`}
+                              onClick={() => {
+                                api.get(`/claims/${claim.id}/documents/${doc.id}/image`, { responseType: 'blob' })
+                                  .then(res => {
+                                    const url = URL.createObjectURL(res.data);
+                                    window.open(url, '_blank');
+                                  })
+                                  .catch(() => alert('Could not load image'));
+                              }}
+                              className="block w-full rounded-lg overflow-hidden border border-gray-200 hover:border-indigo-400 hover:shadow-md transition-all group text-left cursor-pointer"
+                            >
+                              <ImageWithAuth
+                                src={`http://localhost:8000/api/claims/${claim.id}/documents/${doc.id}/image`}
+                                alt={doc.file_name}
+                              />
+                              <p className="text-xs text-gray-500 truncate px-2 py-1 bg-gray-50 group-hover:bg-indigo-50">{doc.file_name}</p>
+                            </button>
+                          ))}
                       </div>
-                    </li>
-                  ))}
-                </ul>
+                    </div>
+                  )}
+
+                  {/* Non-image files list */}
+                  {claim.documents.some(doc => !/\.(jpg|jpeg|png|webp|gif)$/i.test(doc.file_name)) && (
+                    <div>
+                      <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Other Files</p>
+                      <ul className="border border-gray-200 rounded-md divide-y divide-gray-200">
+                        {claim.documents
+                          .filter(doc => !/\.(jpg|jpeg|png|webp|gif)$/i.test(doc.file_name))
+                          .map(doc => (
+                            <li key={doc.id} className="pl-3 pr-4 py-3 flex items-center text-sm">
+                              <FileText size={16} className="text-gray-400 mr-2 shrink-0" />
+                              <span className="flex-1 truncate">{doc.file_name}</span>
+                            </li>
+                          ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
               ) : (
                 <p className="text-sm text-gray-500">No documents attached.</p>
               )}
@@ -189,7 +261,7 @@ export default function ClaimDetails() {
 
                   <div>
                     <h4 className="text-xs font-semibold text-indigo-500 uppercase tracking-wider">Recommendation</h4>
-                    <p className="mt-1 text-sm text-gray-900 font-medium p-3 bg-indigo-600 text-white rounded shadow-sm">
+                    <p className="mt-1 text-sm font-medium p-3 bg-indigo-600 text-white rounded shadow-sm">
                       {claim.manager_recommendation}
                     </p>
                   </div>

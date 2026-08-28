@@ -1,13 +1,14 @@
 fastapi
-uvicorn
+uvicorn[standard]
 sqlalchemy
 pymysql
 python-dotenv
 python-jose[cryptography]
 passlib[bcrypt]
 python-multipart
-google-generativeai
+google-genai
 reportlab
 pydantic-settings
 email-validator
 bcrypt==4.0.1
+Pillow

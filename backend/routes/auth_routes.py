@@ -1,32 +1,104 @@
+import random
+import string
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from fastapi.security import OAuth2PasswordRequestForm
-from backend.database import get_db
-from backend.models import models
-from backend.schemas import schemas
-from backend.utils.auth import get_password_hash, verify_password, create_access_token, get_current_user
-from datetime import timedelta
-from backend.config import settings
+from database import get_db
+from models import models
+from schemas import schemas
+from utils.auth import get_password_hash, verify_password, create_access_token, get_current_user
+from utils.email_service import send_otp_email
+from datetime import timedelta, datetime
+from config import settings
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
-@router.post("/register", response_model=schemas.UserResponse)
-def register(user: schemas.UserCreate, db: Session = Depends(get_db)):
-    db_user = db.query(models.User).filter(models.User.email == user.email).first()
-    if db_user:
+
+def generate_otp(length: int = 6) -> str:
+    return "".join(random.choices(string.digits, k=length))
+
+
+@router.post("/send-otp", response_model=schemas.OTPResponse)
+def send_otp(payload: schemas.SendOTPRequest, db: Session = Depends(get_db)):
+    """Step 1 of registration: validate input, generate OTP, email it."""
+    # Check email not already registered
+    existing_user = db.query(models.User).filter(models.User.email == payload.email).first()
+    if existing_user:
         raise HTTPException(status_code=400, detail="Email already registered")
-    
-    hashed_password = get_password_hash(user.password)
+
+    otp_code = generate_otp()
+    expires_at = datetime.utcnow() + timedelta(minutes=10)
+
+    # Upsert: delete any old OTP for this email, then create fresh one
+    db.query(models.OTPVerification).filter(
+        models.OTPVerification.email == payload.email
+    ).delete()
+    otp_record = models.OTPVerification(
+        email=payload.email,
+        otp_code=otp_code,
+        expires_at=expires_at,
+        is_used=False,
+    )
+    db.add(otp_record)
+    db.commit()
+
+    # Send email (raises exception if SMTP fails)
+    try:
+        send_otp_email(payload.email, otp_code)
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to send OTP email. Please check your email address and try again. Error: {str(e)}"
+        )
+
+    return {"message": f"OTP sent to {payload.email}. Please check your inbox."}
+
+
+@router.post("/register", response_model=schemas.UserResponse)
+def register(payload: schemas.VerifyOTPRequest, db: Session = Depends(get_db)):
+    """Step 2 of registration: verify OTP, then create the user account."""
+    # Check email not already registered
+    existing_user = db.query(models.User).filter(models.User.email == payload.email).first()
+    if existing_user:
+        raise HTTPException(status_code=400, detail="Email already registered")
+
+    # Fetch the latest unused OTP for this email
+    otp_record = (
+        db.query(models.OTPVerification)
+        .filter(
+            models.OTPVerification.email == payload.email,
+            models.OTPVerification.is_used == False,
+        )
+        .order_by(models.OTPVerification.created_at.desc())
+        .first()
+    )
+
+    if not otp_record:
+        raise HTTPException(status_code=400, detail="No OTP found for this email. Please request a new OTP.")
+
+    if datetime.utcnow() > otp_record.expires_at:
+        raise HTTPException(status_code=400, detail="OTP has expired. Please request a new one.")
+
+    if otp_record.otp_code != payload.otp_code.strip():
+        raise HTTPException(status_code=400, detail="Invalid OTP. Please check and try again.")
+
+    # Mark OTP as used
+    otp_record.is_used = True
+    db.commit()
+
+    # Create the user
+    hashed_password = get_password_hash(payload.password)
     new_user = models.User(
-        name=user.name,
-        email=user.email,
+        name=payload.name,
+        email=payload.email,
         password_hash=hashed_password,
-        role=user.role if user.role in ['customer', 'manager'] else 'customer'
+        role="customer",
     )
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
     return new_user
+
 
 @router.post("/login", response_model=schemas.Token)
 def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
@@ -39,10 +111,11 @@ def login(form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depend
         )
     access_token_expires = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
     access_token = create_access_token(
-        data={"sub": user.email, "role": user.role, "user_id": user.id}, 
+        data={"sub": user.email, "role": user.role, "user_id": user.id},
         expires_delta=access_token_expires
     )
     return {"access_token": access_token, "token_type": "bearer"}
+
 
 @router.get("/me", response_model=schemas.UserResponse)
 def get_me(current_user: models.User = Depends(get_current_user)):

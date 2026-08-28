@@ -1,7 +1,8 @@
-from sqlalchemy import Column, Integer, String, Enum, DateTime, ForeignKey, Text, Float
+from sqlalchemy import Column, Integer, String, Enum, DateTime, ForeignKey, Text, Float, Boolean
 from sqlalchemy.orm import relationship
 from datetime import datetime
-from backend.database import Base
+from database import Base
+
 
 class User(Base):
     __tablename__ = "users"
@@ -50,3 +51,13 @@ class Document(Base):
     uploaded_at = Column(DateTime, default=datetime.utcnow)
 
     claim = relationship("Claim", back_populates="documents")
+
+class OTPVerification(Base):
+    __tablename__ = "otp_verifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String(100), index=True)
+    otp_code = Column(String(6))
+    expires_at = Column(DateTime)
+    is_used = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
