@@ -14,7 +14,7 @@ function ImageWithAuth({ src, alt }) {
 
   useEffect(() => {
     let objectUrl = null;
-    api.get(src.replace('http://localhost:8000/api', '').replace('http://localhost:8000', ''), { responseType: 'blob' })
+    api.get(src.replace(api.defaults.baseURL, ''), { responseType: 'blob' })
       .then(res => {
         objectUrl = URL.createObjectURL(res.data);
         setBlobUrl(objectUrl);
@@ -177,7 +177,7 @@ export default function ClaimDetails() {
                               className="block w-full rounded-lg overflow-hidden border border-gray-200 hover:border-indigo-400 hover:shadow-md transition-all group text-left cursor-pointer"
                             >
                               <ImageWithAuth
-                                src={`http://localhost:8000/api/claims/${claim.id}/documents/${doc.id}/image`}
+                                src={`${api.defaults.baseURL}/claims/${claim.id}/documents/${doc.id}/image`}
                                 alt={doc.file_name}
                               />
                               <p className="text-xs text-gray-500 truncate px-2 py-1 bg-gray-50 group-hover:bg-indigo-50">{doc.file_name}</p>
