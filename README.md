@@ -1,4 +1,4 @@
-# AI Insurance Claims Assistant
+# AI Insurance Claims Assistant 
 
 A full-stack, production-ready SaaS application for insurance claims processing powered by Gemini AI.
 
@@ -8,7 +8,7 @@ A full-stack, production-ready SaaS application for insurance claims processing 
 - **Database**: SQLite (Default) or MySQL
 - **Reports**: PDF Generation using reportlab
 
-## Prerequisites
+## Pre-requisites
 - Python 3.9+
 - Node.js 18+ (for frontend)
 - Gemini API Key
