@@ -1,8 +1,32 @@
-from pydantic_settings import BaseSettings
+import sys
+from pathlib import Path
+
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# Placeholder/weak secrets that must never be accepted, even if someone
+# copies them from an example file or an old README.
+_FORBIDDEN_SECRETS = {
+    "your-super-secret-jwt-key",
+    "your_secret_key_here",
+    "your-secret-key",
+    "change-me",
+    "changeme",
+    "secret",
+    "fallback-secret-key-change-in-production",
+    "fallback-secret-key",
+    "mysecretkey",
+    "super-secret",
+}
+
+_SECRET_MIN_LENGTH = 32
+
 
 class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite:///./sql_app.db"
-    SECRET_KEY: str = "fallback-secret-key-change-in-production"
+    # SECRET_KEY is required and validated below; there is intentionally no
+    # fallback default so a misconfigured deployment fails immediately.
+    SECRET_KEY: str = Field(...)
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
     GEMINI_API_KEY: str = ""
@@ -12,8 +36,64 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     SMTP_FROM: str = ""
 
-    class Config:
-        env_file = ".env"
-        env_file_encoding = "utf-8"
+    model_config = SettingsConfigDict(
+        env_file=str(Path(__file__).resolve().parent / ".env"),
+        env_file_encoding="utf-8",
+    )
 
-settings = Settings()
+    @model_validator(mode="after")
+    def validate_secret_key(self):
+        secret = self.SECRET_KEY or ""
+        problems = []
+
+        if len(secret) < _SECRET_MIN_LENGTH:
+            problems.append(
+                f"must be at least {_SECRET_MIN_LENGTH} characters "
+                f"(got {len(secret)})"
+            )
+        if secret.strip() != secret or not secret.strip():
+            problems.append("must not contain leading/trailing whitespace")
+        if secret.strip().lower() in _FORBIDDEN_SECRETS:
+            problems.append("looks like a placeholder/example secret")
+        lowered = secret.lower()
+        for forbidden in _FORBIDDEN_SECRETS:
+            if len(forbidden) >= 8 and forbidden in lowered:
+                problems.append(f"looks like a placeholder/example secret ({forbidden!r})")
+                break
+
+        problems = list(dict.fromkeys(problems))
+        if problems:
+            raise ValueError("SECRET_KEY is invalid: " + "; ".join(problems))
+        return self
+
+
+def _fail_fast(message: str) -> None:
+    print(f"CONFIGURATION ERROR: {message}", file=sys.stderr)
+    sys.exit(1)
+
+
+def _sanitize_validation_error(exc: Exception) -> str:
+    """Format a pydantic ValidationError without echoing config values."""
+    try:
+        errors = exc.errors()
+    except Exception:
+        return str(exc).split("input_value")[0]
+    parts = []
+    for err in errors:
+        loc = ".".join(str(x) for x in err.get("loc", ()) or ())
+        parts.append(f"{loc}: {err.get('msg', '')}")
+    return "; ".join(parts) if parts else str(exc)
+
+
+try:
+    settings = Settings()
+except Exception as exc:  # missing env file, missing/invalid SECRET_KEY, bad types
+    detail = _sanitize_validation_error(exc)
+    hint = ""
+    if "SECRET_KEY" in detail:
+        hint = (
+            "\nGenerate a strong secret, e.g. with:\n"
+            "  python -c \"import secrets; print(secrets.token_hex(32))\"\n"
+            "and set SECRET_KEY in the .env file (never commit it)."
+        )
+    _fail_fast(f"Invalid application configuration: {detail}{hint}")

@@ -37,11 +37,16 @@ A full-stack, production-ready SaaS application for insurance claims processing 
    ```env
    # Default uses SQLite for easy setup. To use MySQL, change DATABASE_URL
    DATABASE_URL=sqlite:///./sql_app.db
-   SECRET_KEY=your_secret_key_here
+   # Generate with: python -c "import secrets; print(secrets.token_hex(32))"
+   SECRET_KEY=<paste-generated-64-char-hex-secret>
    ALGORITHM=HS256
    ACCESS_TOKEN_EXPIRE_MINUTES=1440
    GEMINI_API_KEY=your_gemini_api_key_here
    ```
+   > `SECRET_KEY` is required (minimum 32 characters; placeholder values are rejected at startup). Generate one with:
+   > ```bash
+   > python -c "import secrets; print(secrets.token_hex(32))"
+   > ```
 5. Run the FastAPI server:
    ```bash
    uvicorn main:app --reload
