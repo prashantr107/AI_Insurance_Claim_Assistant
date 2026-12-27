@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -37,6 +38,15 @@ class Settings(BaseSettings):
     SMTP_FROM: str = ""
     # Comma-separated list of allowed frontend origins (no wildcard '*' allowed).
     CORS_ORIGINS: str = "http://localhost:5173"
+    # Directory where uploaded claim files are stored (resolved relative to
+    # the backend package so it works regardless of the CWD).
+    UPLOAD_DIR: str = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads")
+    # Maximum size (in bytes) for a single uploaded file.
+    MAX_UPLOAD_SIZE: int = 10 * 1024 * 1024
+    # Maximum number of files allowed per claim.
+    MAX_FILES_PER_CLAIM: int = 5
+    # Comma-separated list of allowed file extensions (without leading dot).
+    ALLOWED_FILE_EXTENSIONS: str = ".jpg,.jpeg,.png,.webp,.pdf"
 
     model_config = SettingsConfigDict(
         env_file=str(Path(__file__).resolve().parent / ".env"),
@@ -83,6 +93,19 @@ class Settings(BaseSettings):
             raise ValueError("CORS_ORIGINS must contain at least one explicit origin.")
         if any(origin == "*" for origin in origins):
             raise ValueError("CORS_ORIGINS must not contain wildcard '*'.")
+        return self
+
+    @property
+    def allowed_file_extensions_list(self) -> list[str]:
+        return [ext.strip().lower() for ext in self.ALLOWED_FILE_EXTENSIONS.split(",") if ext.strip()]
+
+    @model_validator(mode="after")
+    def validate_allowed_file_extensions(self):
+        extensions = self.allowed_file_extensions_list
+        if not extensions:
+            raise ValueError("ALLOWED_FILE_EXTENSIONS must contain at least one extension (e.g. .jpg,.pdf).")
+        if any(not ext.startswith(".") for ext in extensions):
+            raise ValueError("Each ALLOWED_FILE_EXTENSIONS entry must start with '.'.")
         return self
 
 

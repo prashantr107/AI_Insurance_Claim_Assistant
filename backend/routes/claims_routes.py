@@ -7,17 +7,15 @@ import os
 import uuid
 
 from database import SessionLocal, get_db
+from config import settings
 from models import models
 from schemas import schemas
 from utils.auth import get_current_user, get_current_manager
 from services.ai_service import analyze_claim_with_gemini
 from services.report_service import generate_claim_pdf
+from services.upload_service import save_upload, cleanup_saved_files
 
 router = APIRouter(prefix="/api/claims", tags=["claims"])
-
-# Use absolute path relative to this file so it works regardless of working directory
-UPLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "uploads")
-os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 
 def perform_ai_analysis(claim_id: int):
@@ -82,6 +80,24 @@ async def submit_claim(
     except ValueError:
         raise HTTPException(status_code=400, detail="Invalid date format. Use YYYY-MM-DD.")
 
+    # Validate file count early so obviously invalid requests fail fast.
+    if len(files) > settings.MAX_FILES_PER_CLAIM:
+        raise HTTPException(
+            status_code=400,
+            detail=f"At most {settings.MAX_FILES_PER_CLAIM} files are allowed.",
+        )
+
+    # Save uploaded files first; if any file fails validation the request is
+    # rejected and no claim is created. Clean up already-saved files on failure.
+    saved_files = []  # list of (original_filename, stored_path)
+    try:
+        for file in files:
+            file_path = save_upload(file, settings.UPLOAD_DIR, settings.MAX_UPLOAD_SIZE)
+            saved_files.append((file.filename, file_path))
+    except Exception:
+        cleanup_saved_files([p for _, p in saved_files])
+        raise
+
     new_claim = models.Claim(
         claim_number=claim_number,
         user_id=current_user.id,
@@ -96,21 +112,11 @@ async def submit_claim(
     db.commit()
     db.refresh(new_claim)
 
-    # Save uploaded files
-    for file in files:
-        if not file.filename:
-            continue
-        file_ext = file.filename.rsplit('.', 1)[-1] if '.' in file.filename else 'bin'
-        file_name = f"{uuid.uuid4().hex}.{file_ext}"
-        file_path = os.path.join(UPLOAD_DIR, file_name)
-
-        content = await file.read()
-        with open(file_path, "wb") as f:
-            f.write(content)
-
+    # Attach the saved files to the claim
+    for original_name, file_path in saved_files:
         doc = models.Document(
             claim_id=new_claim.id,
-            file_name=file.filename,
+            file_name=original_name,
             file_path=file_path
         )
         db.add(doc)
@@ -174,7 +180,7 @@ def download_report(claim_id: int, db: Session = Depends(get_db), current_user: 
         raise HTTPException(status_code=403, detail="Not authorized")
 
     pdf_filename = f"claim_{claim.claim_number}.pdf"
-    pdf_path = os.path.join(UPLOAD_DIR, pdf_filename)
+    pdf_path = os.path.join(settings.UPLOAD_DIR, pdf_filename)
 
     generate_claim_pdf(claim, claim.customer, pdf_path)
 
