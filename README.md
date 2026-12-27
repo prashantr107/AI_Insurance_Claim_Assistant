@@ -42,6 +42,7 @@ A full-stack, production-ready SaaS application for insurance claims processing 
    ALGORITHM=HS256
    ACCESS_TOKEN_EXPIRE_MINUTES=1440
    GEMINI_API_KEY=your_gemini_api_key_here
+   CORS_ORIGINS=http://localhost:5173
    ```
    > `SECRET_KEY` is required (minimum 32 characters; placeholder values are rejected at startup). Generate one with:
    > ```bash

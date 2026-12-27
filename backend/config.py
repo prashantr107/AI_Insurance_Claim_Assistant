@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     SMTP_USER: str = ""
     SMTP_PASSWORD: str = ""
     SMTP_FROM: str = ""
+    # Comma-separated list of allowed frontend origins (no wildcard '*' allowed).
+    CORS_ORIGINS: str = "http://localhost:5173"
 
     model_config = SettingsConfigDict(
         env_file=str(Path(__file__).resolve().parent / ".env"),
@@ -64,6 +66,23 @@ class Settings(BaseSettings):
         problems = list(dict.fromkeys(problems))
         if problems:
             raise ValueError("SECRET_KEY is invalid: " + "; ".join(problems))
+        return self
+
+    @property
+    def cors_origins_list(self) -> list[str]:
+        raw = (self.CORS_ORIGINS or "").strip()
+        if not raw:
+            return []
+        origins = [item.strip().rstrip("/") for item in raw.split(",") if item.strip()]
+        return origins
+
+    @model_validator(mode="after")
+    def validate_cors_origins(self):
+        origins = self.cors_origins_list
+        if not origins:
+            raise ValueError("CORS_ORIGINS must contain at least one explicit origin.")
+        if any(origin == "*" for origin in origins):
+            raise ValueError("CORS_ORIGINS must not contain wildcard '*'.")
         return self
 
 

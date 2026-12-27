@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from config import settings
 from database import engine, Base
 from routes import auth_routes, claims_routes, dashboard_routes
 
@@ -8,13 +9,13 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="AI Insurance Claims Assistant API")
 
-# Configure CORS
+# Configure CORS using explicit origins from settings (no wildcard + credentials).
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # In production, restrict this to your frontend URL
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept"],
 )
 
 # Include Routers

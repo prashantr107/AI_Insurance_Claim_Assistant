@@ -2,7 +2,7 @@
 
 - **Created:** 2026-12-27
 - **Scope:** P0 only — security, data integrity, broken core behavior, and setup reliability
-- **Current phase status:** In progress (1/11 complete — P0-01 done)
+- **Current phase status:** In progress (2/11 complete — P0-01, P0-02 done)
 
 ## How to use this file
 
@@ -56,9 +56,9 @@
 
 ## P0-02 — Restrict CORS to configured origins
 
-- [ ] **Task complete**
-- **Status:** Not started
-- **Completed:** —
+- [x] **Task complete**
+- **Status:** Done
+- **Completed:** 2026-12-27
 - **Files:** `backend/main.py`, `backend/config.py`, `backend/.env.example`, README, tests
 
 **Work**
@@ -81,7 +81,12 @@
 - Send an `OPTIONS` preflight request from an allowed origin and from a disallowed origin.
 - Record both responses in Evidence/notes.
 
-**Evidence/notes:** —
+**Evidence/notes:**
+- `backend/config.py`: added `CORS_ORIGINS` (defaults to `http://localhost:5173`), `cors_origins_list` property, and validator rejecting empty or wildcard (`*`) origins.
+- `backend/main.py`: configured `CORSMiddleware` with `allow_origins=settings.cors_origins_list`, `allow_credentials=False`, explicit `allow_methods` (`GET, POST, PUT, PATCH, DELETE, OPTIONS`), and explicit `allow_headers` (`Authorization, Content-Type, Accept`).
+- `backend/.env.example` & `README.md`: documented `CORS_ORIGINS=http://localhost:5173`.
+- `.\.venv\Scripts\python.exe -m pytest backend\tests -v`: 21 passed (13 in `test_config.py`, 8 in `test_cors.py`).
+- Preflight check: `OPTIONS /api/auth/login` from `http://localhost:5173` -> `200` with `access-control-allow-origin: http://localhost:5173` and no `access-control-allow-credentials`; from `https://evil.example.com` -> `400` with no `access-control-allow-origin`.
 
 ---
 
