@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, BackgroundTasks
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional, Optional
 from datetime import datetime
 import os
 import uuid
@@ -14,6 +14,7 @@ from utils.auth import get_current_user, get_current_manager
 from services.ai_service import analyze_claim_with_gemini
 from services.report_service import generate_claim_pdf
 from services.upload_service import save_upload, cleanup_saved_files
+from services.claim_workflow import decide_claim, ClaimWorkflowError
 
 router = APIRouter(prefix="/api/claims", tags=["claims"])
 
@@ -152,23 +153,64 @@ def get_claim(claim_id: int, db: Session = Depends(get_db), current_user: models
 
 
 @router.put("/{claim_id}/approve")
-def approve_claim(claim_id: int, db: Session = Depends(get_db), current_manager: models.User = Depends(get_current_manager)):
-    claim = db.query(models.Claim).filter(models.Claim.id == claim_id).first()
-    if not claim:
-        raise HTTPException(status_code=404, detail="Claim not found")
-    claim.status = "approved"
-    db.commit()
+def approve_claim(
+    claim_id: int,
+    note: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    current_manager: models.User = Depends(get_current_manager),
+):
+    try:
+        decide_claim(db, claim_id, "approved", current_manager, note=note)
+    except ClaimWorkflowError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
     return {"message": "Claim approved successfully"}
 
 
 @router.put("/{claim_id}/reject")
-def reject_claim(claim_id: int, db: Session = Depends(get_db), current_manager: models.User = Depends(get_current_manager)):
+def reject_claim(
+    claim_id: int,
+    note: Optional[str] = Form(None),
+    db: Session = Depends(get_db),
+    current_manager: models.User = Depends(get_current_manager),
+):
+    try:
+        decide_claim(db, claim_id, "rejected", current_manager, note=note)
+    except ClaimWorkflowError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail)
+    return {"message": "Claim rejected successfully"}
+
+
+@router.get("/{claim_id}/audit-log")
+def get_claim_audit_log(
+    claim_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user),
+):
     claim = db.query(models.Claim).filter(models.Claim.id == claim_id).first()
     if not claim:
         raise HTTPException(status_code=404, detail="Claim not found")
-    claim.status = "rejected"
-    db.commit()
-    return {"message": "Claim rejected successfully"}
+    if current_user.role != "manager" and claim.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+
+    logs = (
+        db.query(models.ClaimAuditLog)
+        .filter(models.ClaimAuditLog.claim_id == claim_id)
+        .order_by(models.ClaimAuditLog.created_at.asc())
+        .all()
+    )
+    return [
+        {
+            "id": log.id,
+            "action": log.action,
+            "actor_id": log.actor_id,
+            "actor_name": log.actor.name if log.actor else None,
+            "previous_status": log.previous_status,
+            "new_status": log.new_status,
+            "note": log.note,
+            "created_at": log.created_at,
+        }
+        for log in logs
+    ]
 
 
 @router.get("/{claim_id}/report")

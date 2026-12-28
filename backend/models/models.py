@@ -28,18 +28,34 @@ class Claim(Base):
     location = Column(String(255))
     estimated_amount = Column(Float)
     status = Column(Enum('pending', 'approved', 'rejected', name='claim_statuses'), default='pending')
-    
+
     # AI Fields
     ai_summary = Column(Text, nullable=True)
     ai_category = Column(String(100), nullable=True)
     risk_score = Column(String(50), nullable=True)
     manager_recommendation = Column(Text, nullable=True)
     missing_information = Column(Text, nullable=True)
-    
+
     created_at = Column(DateTime, default=datetime.utcnow)
 
     customer = relationship("User", back_populates="claims")
     documents = relationship("Document", back_populates="claim")
+    audit_logs = relationship("ClaimAuditLog", back_populates="claim")
+
+class ClaimAuditLog(Base):
+    __tablename__ = "claim_audit_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    claim_id = Column(Integer, ForeignKey("claims.id"), index=True)
+    actor_id = Column(Integer, ForeignKey("users.id"), index=True)
+    action = Column(String(50))
+    previous_status = Column(String(50))
+    new_status = Column(String(50))
+    note = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+    claim = relationship("Claim", back_populates="audit_logs")
+    actor = relationship("User", foreign_keys=[actor_id])
 
 class Document(Base):
     __tablename__ = "documents"
