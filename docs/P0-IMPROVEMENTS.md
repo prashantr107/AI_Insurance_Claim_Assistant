@@ -2,7 +2,7 @@
 
 - **Created:** 2026-12-27
 - **Scope:** P0 only — security, data integrity, broken core behavior, and setup reliability
-- **Current phase status:** In progress (7/11 complete — P0-01, P0-02, P0-03, P0-04, P0-05, P0-06, P0-07 done)
+- **Current phase status:** In progress (8/11 complete — P0-01, P0-02, P0-03, P0-04, P0-05, P0-06, P0-07, P0-08 done)
 
 ## How to use this file
 
@@ -340,10 +340,10 @@
 - `frontend/src/pages/ClaimDetails.jsx`: polls the claim endpoint every 2s while `ai_status` is "pending" or "processing" (stops polling on completion/failure); clears timer on unmount. UI shows separate states: pending/processing (animated pulse), failed (red error box with sanitized message), completed (full AI analysis).
 - `.\.venv\Scripts\python.exe -m pytest backend\tests -q`: 36 passed (config 13 + CORS 8 + upload service 11 + auth hardening 4).
 
-- [ ] **Task complete**
-- **Status:** Not started
-- **Completed:** —
-- **Files:** `.gitignore`, `backend/.env.example`, `frontend/.env.example` (if added), `README.md`
+- [x] **Task complete**
+- **Status:** Done
+- **Completed:** 2026-12-28
+- **Files:** `backend/.env.example`, `frontend/.env.example`, `README.md`, `.gitignore`
 
 **Work**
 
