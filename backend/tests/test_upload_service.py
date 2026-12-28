@@ -68,6 +68,8 @@ def test_save_upload_rejects_fake_image(tmp_path):
     with pytest.raises(HTTPException) as exc:
         save_upload(upload, str(tmp_path), max_size=1024)
     assert exc.value.status_code == 400
+    # No partial file should remain in the upload dir
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_save_upload_rejects_fake_pdf(tmp_path):
@@ -75,6 +77,8 @@ def test_save_upload_rejects_fake_pdf(tmp_path):
     with pytest.raises(HTTPException) as exc:
         save_upload(upload, str(tmp_path), max_size=1024)
     assert exc.value.status_code == 400
+    # No partial file should remain in the upload dir
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_save_upload_rejects_oversized_file(tmp_path):

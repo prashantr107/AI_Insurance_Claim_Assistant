@@ -88,19 +88,18 @@ def save_upload(file, upload_dir: str, max_size: int | None = None) -> str:
                         detail=f"File exceeds maximum size of {max_size} bytes.",
                     )
                 out.write(chunk)
+
+        if total == 0:
+            raise HTTPException(status_code=400, detail="File is empty.")
+
+        # Content validation (only after the full file is written).
+        if ext in _IMAGE_EXTENSIONS:
+            _validate_image_file(dest)
+        elif ext == ".pdf":
+            _validate_pdf_file(dest)
     except Exception:
         dest.unlink(missing_ok=True)
         raise
-
-    if total == 0:
-        dest.unlink(missing_ok=True)
-        raise HTTPException(status_code=400, detail="File is empty.")
-
-    # Content validation (only after the full file is written).
-    if ext in _IMAGE_EXTENSIONS:
-        _validate_image_file(dest)
-    elif ext == ".pdf":
-        _validate_pdf_file(dest)
 
     return str(dest)
 
