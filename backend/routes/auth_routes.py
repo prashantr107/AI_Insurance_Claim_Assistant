@@ -1,4 +1,5 @@
 import random
+import re
 import string
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
@@ -21,8 +22,11 @@ def generate_otp(length: int = 6) -> str:
 @router.post("/send-otp", response_model=schemas.OTPResponse)
 def send_otp(payload: schemas.SendOTPRequest, db: Session = Depends(get_db)):
     """Step 1 of registration: validate input, generate OTP, email it."""
-    # Check email not already registered
-    existing_user = db.query(models.User).filter(models.User.email == payload.email).first()
+    # Normalize email: lowercase and trim
+    email = payload.email.strip().lower()
+
+    # Check email not already registered (case-insensitive via normalized lookup)
+    existing_user = db.query(models.User).filter(models.User.email == email).first()
     if existing_user:
         raise HTTPException(status_code=400, detail="Email already registered")
 
@@ -31,10 +35,10 @@ def send_otp(payload: schemas.SendOTPRequest, db: Session = Depends(get_db)):
 
     # Upsert: delete any old OTP for this email, then create fresh one
     db.query(models.OTPVerification).filter(
-        models.OTPVerification.email == payload.email
+        models.OTPVerification.email == email
     ).delete()
     otp_record = models.OTPVerification(
-        email=payload.email,
+        email=email,
         otp_code=otp_code,
         expires_at=expires_at,
         is_used=False,
@@ -44,29 +48,27 @@ def send_otp(payload: schemas.SendOTPRequest, db: Session = Depends(get_db)):
 
     # Send email (raises exception if SMTP fails)
     try:
-        send_otp_email(payload.email, otp_code)
+        send_otp_email(email, otp_code)
     except Exception as e:
         raise HTTPException(
             status_code=500,
-            detail=f"Failed to send OTP email. Please check your email address and try again. Error: {str(e)}"
+            detail="Failed to send OTP email. Please check your email address and try again."
         )
 
-    return {"message": f"OTP sent to {payload.email}. Please check your inbox."}
+    return {"message": f"OTP sent to {email}. Please check your inbox."}
 
 
 @router.post("/register", response_model=schemas.UserResponse)
 def register(payload: schemas.VerifyOTPRequest, db: Session = Depends(get_db)):
     """Step 2 of registration: verify OTP, then create the user account."""
-    # Check email not already registered
-    existing_user = db.query(models.User).filter(models.User.email == payload.email).first()
-    if existing_user:
-        raise HTTPException(status_code=400, detail="Email already registered")
+    # Normalize email: lowercase and trim
+    email = payload.email.strip().lower()
 
     # Fetch the latest unused OTP for this email
     otp_record = (
         db.query(models.OTPVerification)
         .filter(
-            models.OTPVerification.email == payload.email,
+            models.OTPVerification.email == email,
             models.OTPVerification.is_used == False,
         )
         .order_by(models.OTPVerification.created_at.desc())
@@ -86,11 +88,18 @@ def register(payload: schemas.VerifyOTPRequest, db: Session = Depends(get_db)):
     otp_record.is_used = True
     db.commit()
 
+    # Check for duplicate emails (case-insensitive, even after normalization)
+    # Since we normalize on the way in, a direct lookup is sufficient:
+    existing_user = db.query(models.User).filter(models.User.email == email).first()
+    if existing_user:
+        # This should not happen if OTP flow is respected, but guard anyway.
+        raise HTTPException(status_code=400, detail="Email already registered. Please use a different email or login.")
+
     # Create the user
     hashed_password = get_password_hash(payload.password)
     new_user = models.User(
         name=payload.name,
-        email=payload.email,
+        email=email,
         password_hash=hashed_password,
         role="customer",
     )
