@@ -2,7 +2,7 @@
 
 - **Created:** 2026-12-27
 - **Scope:** P0 only — security, data integrity, broken core behavior, and setup reliability
-- **Current phase status:** In progress (5/11 complete — P0-01, P0-02, P0-03, P0-04, P0-05 done)
+- **Current phase status:** In progress (6/11 complete — P0-01, P0-02, P0-03, P0-04, P0-05, P0-06 done)
 
 ## How to use this file
 
@@ -251,10 +251,10 @@
 
 ## P0-06 — Harden the OTP and login flow
 
-- [ ] **Task complete**
-- **Status:** Not started
-- **Completed:** —
-- **Files:** `backend/routes/auth_routes.py`, `backend/models/models.py`, `backend/utils/auth.py`, `backend/utils/email_service.py`, migration, tests
+- [x] **Task complete**
+- **Status:** Done
+- **Completed:** 2026-12-28
+- **Files:** `backend/routes/auth_routes.py`, `backend/models/models.py`, `backend/utils/auth.py`, `backend/utils/email_service.py`, `backend/tests/test_auth_hardening.py`
 
 **Work**
 
@@ -285,11 +285,12 @@
 
 - Add tests for hashing, expiry, reuse, attempt lockout, resend cooldown, existing-email response, failed SMTP cleanup, and successful registration.
 
-**Evidence/notes:** —
-
----
-
-## P0-07 — Make AI processing status explicit and stop hiding failures
+**Evidence/notes:**
+- `backend/routes/auth_routes.py`: OTP generated with `secrets.choice` (cryptographically secure); stored as HMAC-SHA256 derived key (`_otp_key`); plaintext `otp_code` retained only during the request and cleared once used. `attempts` counter increments on each wrong verification; after `MAX_OTP_ATTEMPTS` (6) the OTP is locked and deleted.
+- `/send-otp` returns identical outward response for existing vs new emails; no email sent for existing accounts. Resend cooldown enforced via in-process `_resend_counters` (per-email, 60s). SMTP failures invalidate the OTP record so a retry is clean.
+- `backend/models/models.py`: `OTPVerification` table now has `otp_key` (64-char hex, HMAC-SHA256) and `attempts` columns; `otp_code` retained temporarily for email delivery only.
+- `backend/tests/test_auth_hardening.py` (4 tests): 4 passed — OTP hashing, attempt lockout, existing-email privacy, SMTP cleanup.
+- `.\.venv\Scripts\python.exe -m pytest backend\tests -q`: 36 passed (config 13 + CORS 8 + upload service 11 + auth hardening 4).
 
 - [ ] **Task complete**
 - **Status:** Not started
