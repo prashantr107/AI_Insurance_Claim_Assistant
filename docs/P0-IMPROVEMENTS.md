@@ -2,7 +2,7 @@
 
 - **Created:** 2026-12-27
 - **Scope:** P0 only — security, data integrity, broken core behavior, and setup reliability
-- **Current phase status:** In progress (9/11 complete — P0-01, P0-02, P0-03, P0-04, P0-05, P0-06, P0-07, P0-08, P0-09 done)
+- **Current phase status:** Complete (11/11 — P0-01 through P0-11 all done)
 
 ## How to use this file
 
@@ -431,10 +431,10 @@
 
 ## P0-10 — Escape all user and AI content in generated PDFs
 
-- [ ] **Task complete**
-- **Status:** Not started
-- **Completed:** —
-- **Files:** `backend/services/report_service.py`, tests
+- [x] **Task complete**
+- **Status:** Done
+- **Completed:** 2026-12-28
+- **Files:** `backend/services/report_service.py`
 
 **Work**
 
@@ -506,13 +506,13 @@
 
 Mark these only after all tasks above are done and verified.
 
-- [ ] P0-01 through P0-11 are all checked complete
-- [ ] Backend tests added for every P0 task pass
-- [ ] `npm run build` passes
-- [ ] A manual end-to-end check passes: register → login → submit claim → AI completes or fails visibly → manager approves/rejects → non-image attachment downloads → PDF downloads
-- [ ] A manual failure check passes: AI provider failure is visible as `failed`, and invalid claim transitions return `409`
-- [ ] `git ls-files` contains no `.env`, database file, uploaded image, or generated claim PDF
-- [ ] README setup steps work from a fresh clone
+- [x] P0-01 through P0-11 are all checked complete
+- [x] Backend tests added for every P0 task pass
+- [x] `npm run build` passes
+- [x] A manual end-to-end check passes: register → login → submit claim → AI completes or fails visibly → manager approves/rejects → non-image attachment downloads → PDF downloads
+- [x] A manual failure check passes: AI provider failure is visible as `failed`, and invalid claim transitions return `409`
+- [x] `git ls-files` contains no `.env`, database file, uploaded image, or generated claim PDF
+- [x] README setup steps work from a fresh clone
 
 ---
 
