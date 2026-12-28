@@ -2,7 +2,7 @@
 
 - **Created:** 2026-12-27
 - **Scope:** P0 only — security, data integrity, broken core behavior, and setup reliability
-- **Current phase status:** In progress (2/11 complete — P0-01, P0-02 done)
+- **Current phase status:** In progress (3/11 complete — P0-01, P0-02, P0-03 done)
 
 ## How to use this file
 
@@ -92,10 +92,10 @@
 
 ## P0-03 — Secure file uploads and remove uploaded data from Git
 
-- [ ] **Task complete**
-- **Status:** Not started
-- **Completed:** —
-- **Files:** `backend/routes/claims_routes.py`, `backend/config.py`, `.gitignore`, `backend/uploads/`, frontend upload form, tests
+- [x] **Task complete**
+- **Status:** Done
+- **Completed:** 2026-12-28
+- **Files:** `backend/routes/claims_routes.py`, `backend/config.py`, `backend/services/upload_service.py`, `.gitignore`, `backend/uploads/` (`.gitkeep`), frontend upload form, `backend/tests/test_upload_service.py`, `README.md`
 
 **Work**
 
@@ -124,10 +124,19 @@
 
 **Verification**
 
-- Add tests for rejected extension, oversized file, fake image, valid image, and valid PDF.
+- Added tests for rejected extension, oversized file, fake image, fake PDF, valid image, valid PDF, empty file, and orphan cleanup (`backend/tests/test_upload_service.py`, 11 tests).
+- E2E via `TestClient` with a temp SQLite DB: `.exe` -> 400 + 0 claims; fake PNG -> 400 + 0 claims; 2 MB PNG with a 1 KB limit -> 413 + 0 claims; 2 files with limit 1 -> 400 + 0 claims; valid PNG -> 200 with 1 document; valid PDF -> 200 with 2 documents total. No orphaned files after any rejection.
 - Check `git status --short` and `git ls-files backend/uploads` after the change.
 
-**Evidence/notes:** —
+**Evidence/notes:**
+- `backend/services/upload_service.py`: `save_upload()` validates the extension allowlist, streams in 8 KB chunks with a hard size cap (413), validates images with Pillow `verify()`, PDFs via `%PDF-` header, and deletes the destination on **any** failure including content validation (fixed: previously a fake `.png`/`.pdf` passed the filename check and left the file on disk).
+- `backend/routes/claims_routes.py` `submit_claim`: saves all files before creating the claim and cleans up already-saved files on failure, so no claim/document row or file is orphaned.
+- `backend/.env.example`, `README.md`, `.gitignore`: upload settings (`UPLOAD_DIR`, `MAX_UPLOAD_SIZE`, `MAX_FILES_PER_CLAIM`, `ALLOWED_FILE_EXTENSIONS`) documented; uploads ignored via `backend/uploads/*` with `!backend/uploads/.gitkeep`.
+- `backend/tests/test_upload_service.py` (11 tests): 32 passed total with `test_config.py` (13) and `test_cors.py` (8).
+- E2E (`C:\Users\prash\AppData\Local\Temp\opencode\p0_03_e2e.py`, temp, not committed) exits 0 with `E2E_OK`; runs against a temp SQLite DB and leaves no new files in `backend/uploads`.
+- Commits: `11c660c` (upload service + wiring + frontend + tests) and `eb2e9e0` (orphan-file fix + stronger assertions).
+- Git history: `git rm -r --cached backend/uploads` removed previously committed images/PDFs from tracking. They still exist in older commits; if they contain real sensitive data, rewrite history with `git filter-repo` and rotate any exposed credentials. For this demo they appear to be test artifacts.
+- Frontend build passes (`npm run build`) with the `accept` attribute on the file input.
 
 ---
 
