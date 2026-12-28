@@ -1,7 +1,7 @@
-from typing import List
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form, BackgroundTasks
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
+from typing import List
 from datetime import datetime, date
 import os
 import uuid
@@ -17,6 +17,9 @@ from services.upload_service import save_upload, cleanup_saved_files
 from services.claim_workflow import decide_claim, ClaimWorkflowError
 
 router = APIRouter(prefix="/api/claims", tags=["claims"])
+
+_SERVE_MIME_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif"}
+
 
 def perform_ai_analysis(claim_id: int):
     db = SessionLocal()
@@ -62,6 +65,7 @@ def perform_ai_analysis(claim_id: int):
     finally:
         db.close()
 
+
 @router.post("/", response_model=schemas.ClaimResponse)
 async def submit_claim(
     background_tasks: BackgroundTasks,
@@ -106,6 +110,7 @@ async def submit_claim(
     background_tasks.add_task(perform_ai_analysis, new_claim.id)
     return new_claim
 
+
 @router.get("/", response_model=List[schemas.ClaimResponse])
 def get_claims(db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     if current_user.role == "manager":
@@ -113,6 +118,7 @@ def get_claims(db: Session = Depends(get_db), current_user: models.User = Depend
     else:
         claims = db.query(models.Claim).filter(models.Claim.user_id == current_user.id).order_by(models.Claim.created_at.desc()).all()
     return claims
+
 
 @router.get("/{claim_id}", response_model=schemas.ClaimResponse)
 def get_claim(claim_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
@@ -123,6 +129,7 @@ def get_claim(claim_id: int, db: Session = Depends(get_db), current_user: models
         raise HTTPException(status_code=403, detail="Not authorized")
     return claim
 
+
 @router.put("/{claim_id}/approve")
 def approve_claim(claim_id: int, note: str = Form(None), db: Session = Depends(get_db), current_manager: models.User = Depends(get_current_manager)):
     try:
@@ -131,6 +138,7 @@ def approve_claim(claim_id: int, note: str = Form(None), db: Session = Depends(g
         raise HTTPException(status_code=exc.status_code, detail=exc.detail)
     return {"message": "Claim approved successfully"}
 
+
 @router.put("/{claim_id}/reject")
 def reject_claim(claim_id: int, note: str = Form(None), db: Session = Depends(get_db), current_manager: models.User = Depends(get_current_manager)):
     try:
@@ -138,6 +146,7 @@ def reject_claim(claim_id: int, note: str = Form(None), db: Session = Depends(ge
     except ClaimWorkflowError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail)
     return {"message": "Claim rejected successfully"}
+
 
 @router.get("/{claim_id}/audit-log")
 def get_claim_audit_log(claim_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
@@ -148,6 +157,7 @@ def get_claim_audit_log(claim_id: int, db: Session = Depends(get_db), current_us
         raise HTTPException(status_code=403, detail="Not authorized")
     logs = db.query(models.ClaimAuditLog).filter(models.ClaimAuditLog.claim_id == claim_id).order_by(models.ClaimAuditLog.created_at.asc()).all()
     return [{"id": log.id, "action": log.action, "actor_id": log.actor_id, "actor_name": log.actor.name if log.actor else None, "previous_status": log.previous_status, "new_status": log.new_status, "note": log.note, "created_at": log.created_at} for log in logs]
+
 
 @router.get("/{claim_id}/report")
 def download_report(claim_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
@@ -161,7 +171,28 @@ def download_report(claim_id: int, db: Session = Depends(get_db), current_user: 
     generate_claim_pdf(claim, claim.customer, pdf_path)
     return FileResponse(path=pdf_path, filename=pdf_filename, media_type='application/pdf')
 
+
 _SERVE_MIME_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif"}
+
+
+@router.get("/{claim_id}/documents/{doc_id}")
+def download_document(claim_id: int, doc_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+    claim = db.query(models.Claim).filter(models.Claim.id == claim_id).first()
+    if not claim:
+        raise HTTPException(status_code=404, detail="Claim not found")
+    if current_user.role != "manager" and claim.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    doc = db.query(models.Document).filter(models.Document.id == doc_id, models.Document.claim_id == claim_id).first()
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+    if not os.path.exists(doc.file_path):
+        raise HTTPException(status_code=404, detail="File not found on server")
+    ext = os.path.splitext(doc.file_path)[1].lower()
+    media_type = _SERVE_MIME_TYPES.get(ext)
+    filename = os.path.basename(doc.file_path)
+    return FileResponse(path=doc.file_path, media_type=media_type or "application/octet-stream", filename=filename)
+
+
 @router.get("/{claim_id}/documents/{doc_id}/image")
 def serve_document_image(claim_id: int, doc_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
     claim = db.query(models.Claim).filter(models.Claim.id == claim_id).first()
@@ -179,3 +210,6 @@ def serve_document_image(claim_id: int, doc_id: int, db: Session = Depends(get_d
     if not media_type:
         raise HTTPException(status_code=400, detail="File is not a viewable image")
     return FileResponse(path=doc.file_path, media_type=media_type)
+
+
+_SERVE_MIME_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif"}

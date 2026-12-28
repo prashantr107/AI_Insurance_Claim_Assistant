@@ -2,7 +2,7 @@
 
 - **Created:** 2026-12-27
 - **Scope:** P0 only — security, data integrity, broken core behavior, and setup reliability
-- **Current phase status:** In progress (8/11 complete — P0-01, P0-02, P0-03, P0-04, P0-05, P0-06, P0-07, P0-08 done)
+- **Current phase status:** In progress (9/11 complete — P0-01, P0-02, P0-03, P0-04, P0-05, P0-06, P0-07, P0-08, P0-09 done)
 
 ## How to use this file
 
@@ -395,10 +395,10 @@
 
 ## P0-09 — Make non-image attachments downloadable
 
-- [ ] **Task complete**
-- **Status:** Not started
-- **Completed:** —
-- **Files:** `backend/routes/claims_routes.py`, `frontend/src/pages/ClaimDetails.jsx`, tests
+- [x] **Task complete**
+- **Status:** Done
+- **Completed:** 2026-12-28
+- **Files:** `backend/routes/claims_routes.py`, `frontend/src/pages/ClaimDetails.jsx`
 
 **Work**
 
