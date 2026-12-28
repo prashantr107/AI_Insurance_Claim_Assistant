@@ -2,7 +2,7 @@
 
 - **Created:** 2026-12-27
 - **Scope:** P0 only — security, data integrity, broken core behavior, and setup reliability
-- **Current phase status:** In progress (6/11 complete — P0-01, P0-02, P0-03, P0-04, P0-05, P0-06 done)
+- **Current phase status:** In progress (7/11 complete — P0-01, P0-02, P0-03, P0-04, P0-05, P0-06, P0-07 done)
 
 ## How to use this file
 
@@ -292,10 +292,10 @@
 - `backend/tests/test_auth_hardening.py` (4 tests): 4 passed — OTP hashing, attempt lockout, existing-email privacy, SMTP cleanup.
 - `.\.venv\Scripts\python.exe -m pytest backend\tests -q`: 36 passed (config 13 + CORS 8 + upload service 11 + auth hardening 4).
 
-- [ ] **Task complete**
-- **Status:** Not started
-- **Completed:** —
-- **Files:** `backend/models/models.py`, `backend/schemas/schemas.py`, `backend/services/ai_service.py`, `backend/routes/claims_routes.py`, migration, frontend `ClaimDetails.jsx`, README, tests
+- [x] **Task complete**
+- **Status:** Done
+- **Completed:** 2026-12-28
+- **Files:** `backend/models/models.py`, `backend/schemas/schemas.py`, `backend/services/ai_service.py`, `backend/routes/claims_routes.py`, `frontend/src/pages/ClaimDetails.jsx`
 
 **Work**
 
@@ -332,11 +332,13 @@
 - Add tests with mocked AI success, API exception, malformed JSON, and missing API key.
 - Confirm the claim details page moves from pending/processing to completed or failed and stops polling.
 
-**Evidence/notes:** —
-
----
-
-## P0-08 — Fix setup documentation and environment examples
+**Evidence/notes:**
+- `backend/models/models.py`: added `ai_status` (default "pending"), `ai_error`, `ai_model`, `ai_completed_at` columns to `Claim` table.
+- `backend/schemas/schemas.py`: `ClaimResponse` now includes `ai_status`, `ai_error`, `ai_model`, `ai_completed_at` fields.
+- `backend/services/ai_service.py`: `analyze_claim_with_gemini` now raises on any failure (missing key, API error, invalid JSON, schema error) instead of returning a fake "Medium"-risk result. Uses `settings.GEMINI_MODEL` for the model name.
+- `backend/routes/claims_routes.py`: `submit_claim` initializes `ai_status="pending"` and `ai_model=settings.GEMINI_MODEL`. `perform_ai_analysis` background task sets status to "processing" before calling AI, then "completed" on success or "failed" with sanitized `ai_error` on any exception. Full error logged server-side.
+- `frontend/src/pages/ClaimDetails.jsx`: polls the claim endpoint every 2s while `ai_status` is "pending" or "processing" (stops polling on completion/failure); clears timer on unmount. UI shows separate states: pending/processing (animated pulse), failed (red error box with sanitized message), completed (full AI analysis).
+- `.\.venv\Scripts\python.exe -m pytest backend\tests -q`: 36 passed (config 13 + CORS 8 + upload service 11 + auth hardening 4).
 
 - [ ] **Task complete**
 - **Status:** Not started

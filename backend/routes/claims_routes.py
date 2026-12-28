@@ -24,19 +24,41 @@ def perform_ai_analysis(claim_id: int):
         claim = db.query(models.Claim).filter(models.Claim.id == claim_id).first()
         if not claim:
             return
+        claim.ai_status = "processing"
+        db.commit()
+
         documents = db.query(models.Document).filter(models.Document.claim_id == claim_id).all()
         image_paths = [doc.file_path for doc in documents if doc.file_path.lower().endswith(('.png', '.jpg', '.jpeg', '.webp'))]
-        ai_result = analyze_claim_with_gemini(claim.description, claim.claim_type, claim.estimated_amount, image_paths)
-        claim.ai_summary = ai_result.get("summary")
-        claim.ai_category = ai_result.get("category")
-        claim.missing_information = ai_result.get("missing_information")
-        claim.risk_score = ai_result.get("risk_score")
-        claim.manager_recommendation = ai_result.get("recommendation")
+        try:
+            ai_result = analyze_claim_with_gemini(claim.description, claim.claim_type, claim.estimated_amount, image_paths)
+            claim.ai_summary = ai_result.get("summary")
+            claim.ai_category = ai_result.get("category")
+            claim.missing_information = ai_result.get("missing_information")
+            claim.risk_score = ai_result.get("risk_score")
+            claim.manager_recommendation = ai_result.get("recommendation")
+            claim.ai_status = "completed"
+            claim.ai_error = None
+            claim.ai_model = settings.GEMINI_MODEL
+            claim.ai_completed_at = datetime.utcnow()
+        except Exception as e:
+            claim.ai_status = "failed"
+            claim.ai_error = "AI analysis failed. See server logs for details."
+            claim.ai_completed_at = datetime.utcnow()
+            import logging
+            logging.getLogger(__name__).error(f"AI analysis failed for claim {claim_id}: {e}")
         db.commit()
     except Exception as e:
         db.rollback()
         import logging
         logging.getLogger(__name__).error(f"AI analysis background task failed for claim {claim_id}: {e}")
+        try:
+            claim = db.query(models.Claim).filter(models.Claim.id == claim_id).first()
+            if claim:
+                claim.ai_status = "failed"
+                claim.ai_error = "AI analysis failed. See server logs for details."
+                db.commit()
+        except Exception:
+            pass
     finally:
         db.close()
 
@@ -70,7 +92,8 @@ async def submit_claim(
     new_claim = models.Claim(
         claim_number=claim_number, user_id=current_user.id, claim_type=claim_type,
         incident_date=parsed_date, description=description, location=location,
-        estimated_amount=estimated_amount, status="pending"
+        estimated_amount=estimated_amount, status="pending",
+        ai_status="pending", ai_model=settings.GEMINI_MODEL
     )
     db.add(new_claim)
     db.commit()

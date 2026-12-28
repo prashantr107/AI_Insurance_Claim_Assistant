@@ -151,6 +151,10 @@ class ClaimResponse(ClaimBase):
     risk_score: Optional[str] = None
     manager_recommendation: Optional[str] = None
     missing_information: Optional[str] = None
+    ai_status: Optional[str] = "pending"
+    ai_error: Optional[str] = None
+    ai_model: Optional[str] = None
+    ai_completed_at: Optional[datetime] = None
     created_at: datetime
     documents: List[DocumentResponse] = []
 

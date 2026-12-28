@@ -35,6 +35,10 @@ class Claim(Base):
     risk_score = Column(String(50), nullable=True)
     manager_recommendation = Column(Text, nullable=True)
     missing_information = Column(Text, nullable=True)
+    ai_status = Column(String(50), default="pending", nullable=False)
+    ai_error = Column(Text, nullable=True)
+    ai_model = Column(String(100), nullable=True)
+    ai_completed_at = Column(DateTime, nullable=True)
 
     created_at = Column(DateTime, default=datetime.utcnow)
 

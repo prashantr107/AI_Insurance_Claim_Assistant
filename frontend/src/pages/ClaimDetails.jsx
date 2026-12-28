@@ -41,15 +41,21 @@ export default function ClaimDetails() {
   const navigate = useNavigate();
 
   useEffect(() => {
+    let timer = null;
     const fetchClaim = async () => {
       try {
         const res = await api.get(`/claims/${id}`);
         setClaim(res.data);
+        const status = res.data.ai_status;
+        if (status === 'pending' || status === 'processing') {
+          timer = setTimeout(fetchClaim, 2000);
+        }
       } catch (error) {
         console.error("Error fetching claim details", error);
       }
     };
     fetchClaim();
+    return () => { if (timer) clearTimeout(timer); };
   }, [id]);
 
   const handleApprove = async () => {
@@ -224,8 +230,15 @@ export default function ClaimDetails() {
               </h3>
             </div>
             <div className="border-t border-indigo-100 px-4 py-5 relative z-10 space-y-4">
-              {!claim.ai_summary ? (
-                 <div className="text-sm text-indigo-600 italic">Analysis in progress or not available.</div>
+              {!claim.ai_status || claim.ai_status === 'pending' || claim.ai_status === 'processing' ? (
+                <div className="text-sm text-indigo-600 italic animate-pulse">
+                  {claim.ai_status === 'processing' ? 'AI analysis in progress...' : 'AI analysis pending...'}
+                </div>
+              ) : claim.ai_status === 'failed' ? (
+                <div className="text-sm text-red-600 bg-red-50 p-3 rounded border border-red-200">
+                  <p className="font-semibold">AI analysis failed</p>
+                  <p className="text-xs mt-1">{claim.ai_error || 'An error occurred during analysis.'}</p>
+                </div>
               ) : (
                 <>
                   <div>
@@ -240,7 +253,7 @@ export default function ClaimDetails() {
                       </span>
                     </div>
                   </div>
-                  
+
                   <div>
                     <h4 className="text-xs font-semibold text-indigo-500 uppercase tracking-wider">Suggested Category</h4>
                     <p className="mt-1 text-sm text-gray-900 font-medium">{claim.ai_category}</p>

@@ -27,10 +27,13 @@ def analyze_claim_with_gemini(
     image_paths: list = None
 ):
     """
-    Analyze an insurance claim using the Gemini 1.5 Flash model.
+    Analyze an insurance claim using the Gemini model.
     Optionally includes images if they were uploaded with the claim.
     Images are passed as raw bytes (inline_data Parts) — compatible with
     the google-genai v2 SDK.
+
+    Raises on any failure (missing key, API error, invalid JSON, schema error)
+    so the caller can set ai_status = "failed" and record a sanitized error.
     """
     prompt = f"""
 You are an expert AI assistant for an insurance claims platform.
@@ -76,51 +79,31 @@ JSON Output:
             except Exception as e:
                 logger.error(f"Failed to read image {path}: {e}")
 
-    try:
-        if not settings.GEMINI_API_KEY:
-            raise ValueError("GEMINI_API_KEY is not set in the .env file.")
+    if not settings.GEMINI_API_KEY:
+        raise ValueError("GEMINI_API_KEY is not set in the .env file.")
 
-        client = genai.Client(api_key=settings.GEMINI_API_KEY)
-        response = client.models.generate_content(
-            model="gemini-3.6-flash",
-            contents=content_parts,
-        )
+    client = genai.Client(api_key=settings.GEMINI_API_KEY)
+    model = getattr(settings, "GEMINI_MODEL", None) or "gemini-3.6-flash"
+    response = client.models.generate_content(
+        model=model,
+        contents=content_parts,
+    )
 
-        text = response.text.strip()
+    text = response.text.strip()
 
-        # Strip markdown code fences if present
-        if text.startswith("```json"):
-            text = text[7:]
-        if text.startswith("```"):
-            text = text[3:]
-        if text.endswith("```"):
-            text = text[:-3]
+    # Strip markdown code fences if present
+    if text.startswith("```json"):
+        text = text[7:]
+    if text.startswith("```"):
+        text = text[3:]
+    if text.endswith("```"):
+        text = text[:-3]
 
-        parsed_data = json.loads(text.strip())
+    parsed_data = json.loads(text.strip())
 
-        # Normalise risk_score to one of the three accepted values
-        risk = parsed_data.get("risk_score", "Medium")
-        if risk not in ("Low", "Medium", "High"):
-            parsed_data["risk_score"] = "Medium"
+    # Normalise risk_score to one of the three accepted values
+    risk = parsed_data.get("risk_score", "Medium")
+    if risk not in ("Low", "Medium", "High"):
+        parsed_data["risk_score"] = "Medium"
 
-        return parsed_data
-
-    except json.JSONDecodeError as e:
-        logger.error(f"Failed to parse Gemini JSON response: {e}")
-        return {
-            "summary": "AI analysis completed but response could not be parsed.",
-            "category": claim_type,
-            "missing_information": "Could not be determined by AI.",
-            "risk_score": "Medium",
-            "recommendation": "Manual review required due to AI parsing error."
-        }
-    except Exception as e:
-        # Log the full traceback so the real cause is visible in server logs
-        logger.error(f"Error calling Gemini API: {e}\n{traceback.format_exc()}")
-        return {
-            "summary": "AI analysis failed due to an error.",
-            "category": claim_type,
-            "missing_information": "Could not be determined by AI.",
-            "risk_score": "Medium",
-            "recommendation": f"Manual review required. AI error: {str(e)}"
-        }
+    return parsed_data
