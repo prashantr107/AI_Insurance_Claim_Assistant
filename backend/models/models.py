@@ -73,7 +73,9 @@ class OTPVerification(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     email = Column(String(100), index=True)
-    otp_code = Column(String(6))
+    otp_code = Column(String(6), nullable=True)  # Still keeping plaintext for email for now, but adding hashed key
+    otp_key = Column(String(64), index=True)      # Derived key for verification
+    attempts = Column(Integer, default=0)
     expires_at = Column(DateTime)
     is_used = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)

@@ -2,7 +2,7 @@
 
 - **Created:** 2026-12-27
 - **Scope:** P0 only — security, data integrity, broken core behavior, and setup reliability
-- **Current phase status:** In progress (4/11 complete — P0-01, P0-02, P0-03, P0-04 done)
+- **Current phase status:** In progress (5/11 complete — P0-01, P0-02, P0-03, P0-04, P0-05 done)
 
 ## How to use this file
 
@@ -206,10 +206,10 @@
 
 ## P0-05 — Add strict server-side input and password validation
 
-- [ ] **Task complete**
-- **Status:** Not started
-- **Completed:** —
-- **Files:** `backend/schemas/schemas.py`, `backend/routes/auth_routes.py`, `backend/routes/claims_routes.py`, frontend auth/claim forms, tests
+- [x] **Task complete**
+- **Status:** Done
+- **Completed:** 2026-12-28
+- **Files:** `backend/schemas/schemas.py`, `backend/routes/auth_routes.py`, `backend/routes/claims_routes.py`, `backend/tests/test_claim_workflow.py`, `README.md`
 
 **Work**
 

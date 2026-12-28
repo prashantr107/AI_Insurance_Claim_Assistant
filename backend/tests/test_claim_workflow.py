@@ -230,14 +230,10 @@ def test_concurrent_decisions_only_one_wins(ctx):
     assert len(ctx["audit_rows"](claim_id)) == 1
 
 
-def test_zero_estimated_amount_rejected():
+def test_zero_estimated_amount_rejected(ctx):
     """Claim with zero estimated_amount is rejected (422 validation)."""
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False})
-    Base.metadata.create_all(bind=engine)
-    from fastapi.testclient import TestClient as TC
-    client = TC(main.app)
-
-    r = client.post(
+    headers = ctx["register_and_login"]()
+    r = ctx["client"].post(
         "/api/claims/",
         data={
             "claim_type": "Vehicle Damage",
@@ -247,18 +243,15 @@ def test_zero_estimated_amount_rejected():
             "estimated_amount": "0",
         },
         files=[("files", ("photo.png", make_png_bytes(), "image/png"))],
+        headers=headers,
     )
-    assert r.status_code == 422
+    assert r.status_code == 422, r.text
 
 
-def test_negative_estimated_amount_rejected():
+def test_negative_estimated_amount_rejected(ctx):
     """Claim with negative estimated_amount is rejected (422)."""
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False})
-    Base.metadata.create_all(bind=engine)
-    from fastapi.testclient import TestClient as TC
-    client = TC(main.app)
-
-    r = client.post(
+    headers = ctx["register_and_login"]()
+    r = ctx["client"].post(
         "/api/claims/",
         data={
             "claim_type": "Vehicle Damage",
@@ -268,18 +261,15 @@ def test_negative_estimated_amount_rejected():
             "estimated_amount": "-50",
         },
         files=[("files", ("photo.png", make_png_bytes(), "image/png"))],
+        headers=headers,
     )
-    assert r.status_code == 422
+    assert r.status_code == 422, r.text
 
 
-def test_future_incident_date_rejected():
+def test_future_incident_date_rejected(ctx):
     """Incident date in the future is rejected (422)."""
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False})
-    Base.metadata.create_all(bind=engine)
-    from fastapi.testclient import TestClient as TC
-    client = TC(main.app)
-
-    r = client.post(
+    headers = ctx["register_and_login"]()
+    r = ctx["client"].post(
         "/api/claims/",
         data={
             "claim_type": "Vehicle Damage",
@@ -289,18 +279,15 @@ def test_future_incident_date_rejected():
             "estimated_amount": "100",
         },
         files=[("files", ("photo.png", make_png_bytes(), "image/png"))],
+        headers=headers,
     )
-    assert r.status_code == 422
+    assert r.status_code == 422, r.text
 
 
-def test_invalid_claim_type_rejected():
+def test_invalid_claim_type_rejected(ctx):
     """Claim with unsupported claim_type is rejected (422)."""
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False})
-    Base.metadata.create_all(bind=engine)
-    from fastapi.testclient import TestClient as TC
-    client = TC(main.app)
-
-    r = client.post(
+    headers = ctx["register_and_login"]()
+    r = ctx["client"].post(
         "/api/claims/",
         data={
             "claim_type": "Alien Invasion",
@@ -310,18 +297,15 @@ def test_invalid_claim_type_rejected():
             "estimated_amount": "100",
         },
         files=[("files", ("photo.png", make_png_bytes(), "image/png"))],
+        headers=headers,
     )
-    assert r.status_code == 422
+    assert r.status_code == 422, r.text
 
 
-def test_whitespace_only_description_rejected():
+def test_whitespace_only_description_rejected(ctx):
     """Description that is only whitespace is rejected (422)."""
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False})
-    Base.metadata.create_all(bind=engine)
-    from fastapi.testclient import TestClient as TC
-    client = TC(main.app)
-
-    r = client.post(
+    headers = ctx["register_and_login"]()
+    r = ctx["client"].post(
         "/api/claims/",
         data={
             "claim_type": "Vehicle Damage",
@@ -331,18 +315,15 @@ def test_whitespace_only_description_rejected():
             "estimated_amount": "100",
         },
         files=[("files", ("photo.png", make_png_bytes(), "image/png"))],
+        headers=headers,
     )
-    assert r.status_code == 422
+    assert r.status_code == 422, r.text
 
 
-def test_whitespace_only_location_rejected():
+def test_whitespace_only_location_rejected(ctx):
     """Location that is only whitespace is rejected (422)."""
-    engine = create_engine("sqlite://", connect_args={"check_same_thread": False})
-    Base.metadata.create_all(bind=engine)
-    from fastapi.testclient import TestClient as TC
-    client = TC(main.app)
-
-    r = client.post(
+    headers = ctx["register_and_login"]()
+    r = ctx["client"].post(
         "/api/claims/",
         data={
             "claim_type": "Vehicle Damage",
@@ -352,5 +333,6 @@ def test_whitespace_only_location_rejected():
             "estimated_amount": "100",
         },
         files=[("files", ("photo.png", make_png_bytes(), "image/png"))],
+        headers=headers,
     )
-    assert r.status_code == 422
+    assert r.status_code == 422, r.text
